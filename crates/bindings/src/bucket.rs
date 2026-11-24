@@ -82,6 +82,7 @@ pub trait BucketPutOptionsBuilder {
 pub trait BucketListOptionsBuilder {
     fn limit(self, limit: u32) -> Self;
     fn prefix(self, prefix: &str) -> Self;
+    fn delimiter(self, delimiter: &str) -> Self;
     fn include_custom_metadata(self) -> Self;
     fn execute(self) -> impl Future<Output = Result<Vec<BucketObject>, BucketError>> + Send;
 }

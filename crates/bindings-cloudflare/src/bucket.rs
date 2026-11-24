@@ -112,6 +112,7 @@ struct CloudflareListOptionsBuilder<'bucket> {
     bucket: &'bucket CloudflareBucket,
     limit: Option<u32>,
     prefix: Option<String>,
+    delimiter: Option<String>,
     custom_metadata: bool,
 }
 
@@ -123,6 +124,11 @@ impl<'bucket> BucketListOptionsBuilder for CloudflareListOptionsBuilder<'bucket>
 
     fn prefix(mut self, prefix: &str) -> Self {
         self.prefix = Some(prefix.into());
+        self
+    }
+
+    fn delimiter(mut self, delimiter: &str) -> Self {
+        self.delimiter = Some(delimiter.into());
         self
     }
 
@@ -140,20 +146,33 @@ impl<'bucket> BucketListOptionsBuilder for CloudflareListOptionsBuilder<'bucket>
             if let Some(prefix) = self.prefix {
                 options = options.prefix(prefix);
             }
+            if let Some(delimiter) = self.delimiter {
+                options = options.delimiter(delimiter)
+            }
             if self.custom_metadata {
                 options = options.include(vec![Include::CustomMetadata]);
             }
 
             match options.execute().await {
-                Ok(objects) => Ok(objects
-                    .objects()
-                    .iter()
-                    .map(|object| BucketObject {
-                        key: object.key(),
-                        body: None,
-                        custom_metadata: object.custom_metadata().ok(),
-                    })
-                    .collect()),
+                Ok(objects) => {
+                    let objects = objects
+                        .objects()
+                        .iter()
+                        .map(|object| BucketObject {
+                            key: object.key(),
+                            body: None,
+                            custom_metadata: object.custom_metadata().ok(),
+                        })
+                        .chain(objects.delimited_prefixes().into_iter().map(|prefix| {
+                            BucketObject {
+                                key: prefix,
+                                body: None,
+                                custom_metadata: None,
+                            }
+                        }))
+                        .collect::<Vec<_>>();
+                    Ok(objects)
+                }
                 Err(e) => Err(BucketError {
                     message: "bucket list objects failed".into(),
                     source: e.into(),
@@ -219,6 +238,7 @@ impl Bucket for CloudflareBucket {
             bucket: self,
             limit: None,
             prefix: None,
+            delimiter: None,
             custom_metadata: false,
         }
     }
