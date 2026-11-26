@@ -1,37 +1,36 @@
 use bindings::{KvError, KvPutOptionsBuilder, KvStore};
 
-use worker::send::IntoSendFuture;
+use worker::{kv::PutOptionsBuilder, send::IntoSendFuture};
 
 pub struct CloudflareKv(pub worker::KvStore);
 
-struct CloudflareKvPutOptionsBuilder<'kv, 'key, 'value> {
-    kv: &'kv CloudflareKv,
-    key: &'key str,
-    value: &'value [u8],
+struct CloudflareKvPutOptionsBuilder {
+    builder: Result<PutOptionsBuilder, worker::KvError>,
     expiration_unix_timestamp: Option<u64>,
 }
 
-impl<'kv, 'key, 'value> KvPutOptionsBuilder for CloudflareKvPutOptionsBuilder<'kv, 'key, 'value> {
+impl KvPutOptionsBuilder for CloudflareKvPutOptionsBuilder {
     fn expiration(mut self, unix_timestamp: u64) -> Self {
         self.expiration_unix_timestamp = Some(unix_timestamp);
         self
     }
 
     async fn execute(self) -> Result<(), KvError> {
-        let mut options = self
-            .kv
-            .0
-            .put_bytes(self.key, self.value)
-            .map_err(|e| KvError {
-                message: "failed to prepare kv put".into(),
-                source: e.into(),
-            })?;
-        if let Some(timestamp) = self.expiration_unix_timestamp {
-            options = options.expiration(timestamp);
-        }
-
         async move {
-            options.execute().await.map_err(|e| KvError {
+            let put = {
+                let mut put = self.builder.map_err(|e| KvError {
+                    message: "failed to prepare kv put".into(),
+                    source: e.into(),
+                })?;
+
+                if let Some(ts) = self.expiration_unix_timestamp {
+                    put = put.expiration(ts);
+                }
+
+                put
+            };
+
+            put.execute().await.map_err(|e| KvError {
                 message: "kv put failed".into(),
                 source: e.into(),
             })
@@ -55,9 +54,7 @@ impl KvStore for CloudflareKv {
 
     fn put(&self, key: &str, value: &[u8]) -> impl KvPutOptionsBuilder {
         CloudflareKvPutOptionsBuilder {
-            kv: self,
-            key,
-            value,
+            builder: self.0.put_bytes(key, value),
             expiration_unix_timestamp: None,
         }
     }

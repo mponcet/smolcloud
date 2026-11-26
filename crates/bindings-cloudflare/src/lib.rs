@@ -43,7 +43,7 @@ impl bindings::Bindings for CloudflareBindings {
 
 impl From<worker::Bucket> for CloudflareBucket {
     fn from(bucket: worker::Bucket) -> CloudflareBucket {
-        Self(bucket)
+        Self { bucket }
     }
 }
 

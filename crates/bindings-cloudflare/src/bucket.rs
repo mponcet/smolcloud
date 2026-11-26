@@ -5,20 +5,20 @@ use bindings::{
 
 use std::collections::HashMap;
 
-use worker::Include;
-use worker::send::IntoSendFuture;
+use worker::send::{IntoSendFuture, SendWrapper};
+use worker::{GetOptionsBuilder, Include, ListOptionsBuilder, PutOptionsBuilder};
 
 struct CloudflareGetOptionsBuilder<'bucket> {
-    bucket: &'bucket CloudflareBucket,
-    key: String,
-    range: Option<worker::Range>,
+    builder: GetOptionsBuilder<'bucket>,
 }
 
-pub struct CloudflareBucket(pub worker::Bucket);
+pub struct CloudflareBucket {
+    pub bucket: worker::Bucket,
+}
 
 impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
     fn range(mut self, range: BucketRange) -> Self {
-        self.range = match range {
+        let range = match range {
             BucketRange::Start { start } => Some(worker::Range::OffsetToEnd { offset: start }),
             // length would overflow
             BucketRange::RangeInclusive { start, end }
@@ -32,17 +32,17 @@ impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
             }),
             BucketRange::Suffix { suffix } => Some(worker::Range::Suffix { suffix }),
         };
+
+        if let Some(range) = range {
+            self.builder = self.builder.range(range)
+        }
+
         self
     }
 
     async fn execute(self) -> Result<Option<BucketObject>, BucketError> {
-        let mut options = self.bucket.0.get(self.key);
-        if let Some(range) = self.range {
-            options = options.range(range);
-        }
-
         async move {
-            match options.execute().await {
+            match self.builder.execute().await {
                 Ok(Some(object)) => {
                     let key = object.key();
                     let body = if let Some(body) = object.body() {
@@ -71,26 +71,18 @@ impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
 }
 
 struct CloudflarePutOptionsBuilder<'bucket> {
-    bucket: &'bucket CloudflareBucket,
-    key: String,
-    data: Vec<u8>,
-    custom_metadata: Option<HashMap<String, String>>,
+    builder: SendWrapper<PutOptionsBuilder<'bucket>>,
 }
 
 impl<'bucket> BucketPutOptionsBuilder for CloudflarePutOptionsBuilder<'bucket> {
     fn custom_metadata(mut self, metadata: HashMap<String, String>) -> Self {
-        self.custom_metadata = Some(metadata);
+        self.builder.0 = self.builder.0.custom_metadata(metadata);
         self
     }
 
     async fn execute(self) -> Result<Option<BucketObject>, BucketError> {
         async move {
-            let mut options = self.bucket.0.put(self.key, self.data);
-            if let Some(custom_metadata) = self.custom_metadata {
-                options = options.custom_metadata(custom_metadata);
-            }
-
-            match options.execute().await {
+            match self.builder.0.execute().await {
                 Ok(Some(object)) => Ok(Some(BucketObject {
                     key: object.key(),
                     body: None,
@@ -109,51 +101,33 @@ impl<'bucket> BucketPutOptionsBuilder for CloudflarePutOptionsBuilder<'bucket> {
 }
 
 struct CloudflareListOptionsBuilder<'bucket> {
-    bucket: &'bucket CloudflareBucket,
-    limit: Option<u32>,
-    prefix: Option<String>,
-    delimiter: Option<String>,
-    custom_metadata: bool,
+    builder: ListOptionsBuilder<'bucket>,
 }
 
 impl<'bucket> BucketListOptionsBuilder for CloudflareListOptionsBuilder<'bucket> {
     fn limit(mut self, limit: u32) -> Self {
-        self.limit = Some(limit);
+        self.builder = self.builder.limit(limit);
         self
     }
 
     fn prefix(mut self, prefix: &str) -> Self {
-        self.prefix = Some(prefix.into());
+        self.builder = self.builder.prefix(prefix);
         self
     }
 
     fn delimiter(mut self, delimiter: &str) -> Self {
-        self.delimiter = Some(delimiter.into());
+        self.builder = self.builder.delimiter(delimiter);
         self
     }
 
     fn include_custom_metadata(mut self) -> Self {
-        self.custom_metadata = true;
+        self.builder = self.builder.include(vec![Include::CustomMetadata]);
         self
     }
 
     async fn execute(self) -> Result<Vec<BucketObject>, BucketError> {
         async move {
-            let mut options = self.bucket.0.list();
-            if let Some(limit) = self.limit {
-                options = options.limit(limit);
-            }
-            if let Some(prefix) = self.prefix {
-                options = options.prefix(prefix);
-            }
-            if let Some(delimiter) = self.delimiter {
-                options = options.delimiter(delimiter)
-            }
-            if self.custom_metadata {
-                options = options.include(vec![Include::CustomMetadata]);
-            }
-
-            match options.execute().await {
+            match self.builder.execute().await {
                 Ok(objects) => {
                     let objects = objects
                         .objects()
@@ -187,7 +161,7 @@ impl<'bucket> BucketListOptionsBuilder for CloudflareListOptionsBuilder<'bucket>
 impl Bucket for CloudflareBucket {
     async fn head(&self, key: &str) -> Result<Option<BucketObject>, BucketError> {
         async move {
-            match self.0.head(key).await {
+            match self.bucket.head(key).await {
                 Ok(Some(object)) => Ok(Some(BucketObject {
                     key: object.key(),
                     body: None,
@@ -206,24 +180,19 @@ impl Bucket for CloudflareBucket {
 
     fn get(&self, key: &str) -> impl BucketGetOptionsBuilder {
         CloudflareGetOptionsBuilder {
-            bucket: self,
-            key: key.into(),
-            range: None,
+            builder: self.bucket.get(key),
         }
     }
 
     fn put(&self, key: &str, data: &[u8]) -> impl BucketPutOptionsBuilder {
         CloudflarePutOptionsBuilder {
-            bucket: self,
-            key: key.into(),
-            data: data.into(),
-            custom_metadata: None,
+            builder: SendWrapper::new(self.bucket.put(key, data.to_vec())),
         }
     }
 
     async fn delete(&self, key: &str) -> Result<(), BucketError> {
         async move {
-            let result = self.0.delete(key).await;
+            let result = self.bucket.delete(key).await;
             result.map_err(|e| BucketError {
                 message: "bucket delete object failed".into(),
                 source: e.into(),
@@ -235,11 +204,7 @@ impl Bucket for CloudflareBucket {
 
     fn list(&self) -> impl BucketListOptionsBuilder {
         CloudflareListOptionsBuilder {
-            bucket: self,
-            limit: None,
-            prefix: None,
-            delimiter: None,
-            custom_metadata: false,
+            builder: self.bucket.list(),
         }
     }
 }
