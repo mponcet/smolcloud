@@ -2,6 +2,7 @@ use bindings::{
     Bucket, BucketError, BucketGetOptionsBuilder, BucketListOptionsBuilder, BucketObject,
     BucketPutOptionsBuilder, BucketRange,
 };
+use time::{OffsetDateTime, Timestamp};
 
 use std::collections::HashMap;
 
@@ -45,15 +46,18 @@ impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
             match self.builder.execute().await {
                 Ok(Some(object)) => {
                     let key = object.key();
-                    let body = if let Some(body) = object.body() {
-                        body.bytes().await.ok()
-                    } else {
-                        None
+                    let size = Some(object.size());
+                    let modified_at = Some(object.uploaded().as_millis() as i64);
+                    let body = match object.body() {
+                        Some(body) => body.bytes().await.ok(),
+                        None => None,
                     };
                     let custom_metadata = object.custom_metadata().ok();
 
                     Ok(Some(BucketObject {
                         key,
+                        size,
+                        modified_at,
                         body,
                         custom_metadata,
                     }))
@@ -85,6 +89,10 @@ impl<'bucket> BucketPutOptionsBuilder for CloudflarePutOptionsBuilder<'bucket> {
             match self.builder.0.execute().await {
                 Ok(Some(object)) => Ok(Some(BucketObject {
                     key: object.key(),
+                    size: Some(object.size()),
+                    modified_at: Timestamp::from_milliseconds(object.uploaded().as_millis() as i64)
+                        .ok()
+                        .map(OffsetDateTime::from),
                     body: None,
                     custom_metadata: object.custom_metadata().ok(),
                 })),
@@ -134,12 +142,16 @@ impl<'bucket> BucketListOptionsBuilder for CloudflareListOptionsBuilder<'bucket>
                         .iter()
                         .map(|object| BucketObject {
                             key: object.key(),
+                            size: Some(object.size()),
+                            modified_at: Some(object.uploaded().as_millis() as i64),
                             body: None,
                             custom_metadata: object.custom_metadata().ok(),
                         })
                         .chain(objects.delimited_prefixes().into_iter().map(|prefix| {
                             BucketObject {
                                 key: prefix,
+                                size: None,
+                                modified_at: None,
                                 body: None,
                                 custom_metadata: None,
                             }
@@ -164,6 +176,8 @@ impl Bucket for CloudflareBucket {
             match self.bucket.head(key).await {
                 Ok(Some(object)) => Ok(Some(BucketObject {
                     key: object.key(),
+                    size: Some(object.size()),
+                    modified_at: Some(object.uploaded().as_millis() as i64),
                     body: None,
                     custom_metadata: object.custom_metadata().ok(),
                 })),

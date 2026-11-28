@@ -3,6 +3,7 @@ use std::future::Future;
 use std::str::FromStr;
 
 use thiserror::Error;
+use time::{Date, OffsetDateTime, Timestamp};
 
 #[derive(Error, Debug)]
 #[error("bucket error")]
@@ -89,6 +90,8 @@ pub trait BucketListOptionsBuilder {
 
 pub struct BucketObject {
     pub key: String,
+    pub size: Option<u64>,
+    pub modified_at: Option<OffsetDateTime>,
     pub body: Option<Vec<u8>>,
     pub custom_metadata: Option<HashMap<String, String>>,
 }
@@ -96,6 +99,10 @@ pub struct BucketObject {
 impl BucketObject {
     pub fn key(&self) -> &str {
         self.key.as_str()
+    }
+
+    pub fn size(&self) -> Option<u64> {
+        todo!()
     }
 
     pub fn body(&self) -> Option<&[u8]> {
@@ -113,31 +120,6 @@ pub trait Bucket: Send + Sync {
     fn delete(&self, key: &str) -> impl Future<Output = Result<(), BucketError>> + Send;
     fn list(&self) -> impl BucketListOptionsBuilder;
 }
-
-// impl<B: Bucket + ?Sized> Bucket for &B {
-//     fn head(
-//         &self,
-//         key: &str,
-//     ) -> impl Future<Output = Result<Option<BucketObject>, BucketError>> + Send {
-//         (*self).head(key)
-//     }
-//
-//     fn get(&self, key: &str) -> impl BucketGetOptionsBuilder {
-//         (*self).get(key)
-//     }
-//
-//     fn put(&self, key: &str, data: &[u8]) -> impl BucketPutOptionsBuilder {
-//         (*self).put(key, data)
-//     }
-//
-//     fn delete(&self, key: &str) -> impl Future<Output = Result<(), BucketError>> + Send {
-//         (*self).delete(key)
-//     }
-//
-//     fn list(&self) -> impl BucketListOptionsBuilder {
-//         (*self).list()
-//     }
-// }
 
 #[cfg(test)]
 mod tests {

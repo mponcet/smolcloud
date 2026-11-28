@@ -6,9 +6,15 @@ edition.workspace = true
 [dependencies]
 axum = { workspace = true }
 bindings = { path = "../bindings" }
+percent-encoding = { workspace = true }
+thiserror = { workspace = true }
 tower-service = { workspace = true }
 tracing = { workspace = true }
+time = { version = "0.3" }
 worker = { workspace = true, optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+time = { version = "0.3", features = ["wasm-bindgen"] }
 
 [features]
 cloudflare = [ "worker" ]
