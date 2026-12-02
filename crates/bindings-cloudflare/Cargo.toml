@@ -8,3 +8,4 @@ tracing = { workspace = true }
 worker = { workspace = true }
 worker-sys = { workspace = true }
 bindings = { path = "../bindings" }
+time = { workspace = true }

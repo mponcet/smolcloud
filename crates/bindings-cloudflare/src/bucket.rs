@@ -5,8 +5,9 @@ use bindings::{
 
 use std::collections::HashMap;
 
+use time::Timestamp;
 use worker::send::{IntoSendFuture, SendWrapper};
-use worker::{GetOptionsBuilder, Include, ListOptionsBuilder, PutOptionsBuilder};
+use worker::{Date, GetOptionsBuilder, Include, ListOptionsBuilder, PutOptionsBuilder};
 
 struct CloudflareGetOptionsBuilder<'bucket> {
     builder: GetOptionsBuilder<'bucket>,
@@ -14,6 +15,12 @@ struct CloudflareGetOptionsBuilder<'bucket> {
 
 pub struct CloudflareBucket {
     pub bucket: worker::Bucket,
+}
+
+fn timestamp_from_date(date: Date) -> Option<Timestamp> {
+    i64::try_from(date.as_millis())
+        .ok()
+        .and_then(|ts| Timestamp::from_milliseconds(ts).ok())
 }
 
 impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
@@ -44,18 +51,16 @@ impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
         async move {
             match self.builder.execute().await {
                 Ok(Some(object)) => {
-                    let key = object.key();
-                    let body = if let Some(body) = object.body() {
-                        body.bytes().await.ok()
-                    } else {
-                        None
+                    let body = match object.body() {
+                        Some(body) => body.bytes().await.ok(),
+                        None => None,
                     };
-                    let custom_metadata = object.custom_metadata().ok();
-
                     Ok(Some(BucketObject {
-                        key,
+                        key: object.key(),
+                        size: Some(object.size()),
+                        modified: timestamp_from_date(object.uploaded()),
                         body,
-                        custom_metadata,
+                        custom_metadata: object.custom_metadata().ok(),
                     }))
                 }
                 Ok(None) => Ok(None),
@@ -85,9 +90,12 @@ impl<'bucket> BucketPutOptionsBuilder for CloudflarePutOptionsBuilder<'bucket> {
             match self.builder.0.execute().await {
                 Ok(Some(object)) => Ok(Some(BucketObject {
                     key: object.key(),
+                    size: Some(object.size()),
+                    modified: timestamp_from_date(object.uploaded()),
                     body: None,
                     custom_metadata: object.custom_metadata().ok(),
                 })),
+
                 Ok(None) => Ok(None),
                 Err(e) => Err(BucketError {
                     message: "bucket put objet failed".into(),
@@ -134,12 +142,16 @@ impl<'bucket> BucketListOptionsBuilder for CloudflareListOptionsBuilder<'bucket>
                         .iter()
                         .map(|object| BucketObject {
                             key: object.key(),
+                            size: Some(object.size()),
+                            modified: timestamp_from_date(object.uploaded()),
                             body: None,
                             custom_metadata: object.custom_metadata().ok(),
                         })
                         .chain(objects.delimited_prefixes().into_iter().map(|prefix| {
                             BucketObject {
                                 key: prefix,
+                                size: None,
+                                modified: None,
                                 body: None,
                                 custom_metadata: None,
                             }
@@ -164,6 +176,8 @@ impl Bucket for CloudflareBucket {
             match self.bucket.head(key).await {
                 Ok(Some(object)) => Ok(Some(BucketObject {
                     key: object.key(),
+                    size: Some(object.size()),
+                    modified: timestamp_from_date(object.uploaded()),
                     body: None,
                     custom_metadata: object.custom_metadata().ok(),
                 })),
