@@ -1,6 +1,5 @@
-use thiserror::Error;
-
 use secrecy::SecretString;
+use thiserror::Error;
 
 #[derive(Error, Debug)]
 #[error("secret error")]

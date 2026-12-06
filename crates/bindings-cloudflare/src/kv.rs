@@ -1,6 +1,6 @@
 use bindings::{KvError, KvPutOptionsBuilder, KvStore};
-
-use worker::{kv::PutOptionsBuilder, send::IntoSendFuture};
+use worker::kv::PutOptionsBuilder;
+use worker::send::IntoSendFuture;
 
 pub struct CloudflareKv(pub worker::KvStore);
 

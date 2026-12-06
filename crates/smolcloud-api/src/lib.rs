@@ -1,11 +1,11 @@
-pub mod notes;
-
-use models::login::{LoginRequest, LoginResponse};
-use notes::NotesApi;
-
 use anyhow::{Result, anyhow};
+use models::login::{LoginRequest, LoginResponse};
 use reqwest::header::{self, HeaderMap};
 use secrecy::{ExposeSecret, SecretString};
+
+use crate::notes::NotesApi;
+
+pub mod notes;
 
 #[derive(Clone)]
 pub struct BaseClient {

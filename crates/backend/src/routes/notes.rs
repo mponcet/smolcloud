@@ -1,11 +1,11 @@
-use crate::error::ApiError;
-use crate::services::notes::NoteService;
-use bindings::Bindings;
-use models::notes::{Note, NoteId, NoteMetadata};
-
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::response::IntoResponse;
+use bindings::Bindings;
+use models::notes::{Note, NoteId, NoteMetadata};
+
+use crate::routes::error::ApiError;
+use crate::services::notes::NoteService;
 
 #[cfg_attr(feature = "cloudflare", worker::send)]
 pub async fn get<B>(

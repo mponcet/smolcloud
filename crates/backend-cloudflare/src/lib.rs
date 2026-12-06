@@ -1,15 +1,14 @@
-use backend::router;
-use bindings_cloudflare::CloudflareBindings;
-
 use axum::body::Body;
 use axum::http::Response;
+use backend::router;
+use bindings_cloudflare::CloudflareBindings;
 use tower_service::Service;
 use tracing_subscriber::fmt::format::Pretty;
 use tracing_subscriber::fmt::time::UtcTime;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_web::{MakeConsoleWriter, performance_layer};
-use worker::*;
+use worker::{Context, Env, HttpRequest, Result, event};
 
 #[event(start)]
 fn start() {

@@ -1,7 +1,7 @@
-use crate::BaseClient;
+use anyhow::Result;
 use models::notes::{Note, NoteId, NoteMetadata};
 
-use anyhow::Result;
+use crate::BaseClient;
 
 pub struct NotesApi(pub(crate) BaseClient);
 

@@ -1,8 +1,8 @@
-use crate::services::error::ServiceError;
-
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use thiserror::Error;
+
+use crate::services::error::ServiceError;
 
 #[derive(Debug, Error)]
 #[error("api error")]

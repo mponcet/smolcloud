@@ -1,10 +1,11 @@
-use crate::config;
-use crate::services::error::ServiceError;
 use bindings::{
     Bindings, Bucket, BucketGetOptionsBuilder, BucketListOptionsBuilder, BucketObject,
     BucketPutOptionsBuilder,
 };
 use models::notes::{Note, NoteId, NoteMetadata};
+
+use crate::config;
+use crate::services::error::ServiceError;
 
 #[derive(Clone)]
 pub struct NoteService<B: Bindings> {

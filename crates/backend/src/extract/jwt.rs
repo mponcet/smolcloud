@@ -1,9 +1,9 @@
-use crate::jwt::{self, Audience, Claims};
-use crate::routes::auth::AuthError;
-
 use axum::extract::FromRequestParts;
 use axum::http;
 use bindings::Bindings;
+
+use crate::jwt::{self, Audience, Claims};
+use crate::routes::auth::AuthError;
 
 #[derive(Debug)]
 pub struct ExtractAccessToken(pub Claims);

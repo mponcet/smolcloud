@@ -1,15 +1,15 @@
-mod bucket;
-mod kv;
-mod secret;
+pub use secrecy::{ExposeSecret, SecretString};
 
-pub use bucket::{
+pub use crate::bucket::{
     Bucket, BucketError, BucketGetOptionsBuilder, BucketListOptionsBuilder, BucketObject,
     BucketPutOptionsBuilder, BucketRange,
 };
-pub use kv::{KvError, KvPutOptionsBuilder, KvStore};
-pub use secret::{SecretError, SecretFn};
+pub use crate::kv::{KvError, KvPutOptionsBuilder, KvStore};
+pub use crate::secret::{SecretError, SecretFn};
 
-pub use secrecy::{ExposeSecret, SecretString};
+mod bucket;
+mod kv;
+mod secret;
 
 pub trait Bindings: Clone + Send + Sync + 'static {
     type B: Bucket;

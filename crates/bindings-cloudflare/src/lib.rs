@@ -1,12 +1,13 @@
-mod bucket;
-mod kv;
+use std::sync::Arc;
 
 pub use bindings::{SecretError, SecretFn, SecretString};
-pub use bucket::CloudflareBucket;
-pub use kv::CloudflareKv;
 use worker::Env;
 
-use std::sync::Arc;
+pub use crate::bucket::CloudflareBucket;
+pub use crate::kv::CloudflareKv;
+
+mod bucket;
+mod kv;
 
 #[derive(Clone)]
 pub struct CloudflareBindings {

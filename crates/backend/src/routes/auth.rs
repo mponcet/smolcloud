@@ -8,19 +8,19 @@
 // 5. Refresh token R1 is invalidated (added to a blacklist).
 // 6. If R1 is reused, both R1 and R2 are invalidated. The (legitimate) client can't use R2 to
 // issue a new token pair: re-authenfication is required.
-use crate::config;
-use crate::extract::jwt::ExtractRefreshToken;
-use crate::jwt::{Audience, Claims};
 use argon2::password_hash::{Encoding, PasswordHash};
 use argon2::{Argon2, PasswordVerifier};
-use bindings::{Bindings, ExposeSecret, KvError, KvPutOptionsBuilder, KvStore, SecretError};
-use models::login::{LoginRequest, LoginResponse, TokenType};
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use bindings::{Bindings, ExposeSecret, KvError, KvPutOptionsBuilder, KvStore, SecretError};
+use models::login::{LoginRequest, LoginResponse, TokenType};
 use thiserror::Error;
+
+use crate::config;
+use crate::extract::jwt::ExtractRefreshToken;
+use crate::jwt::{Audience, Claims};
 
 #[derive(Debug, Error)]
 pub enum AuthError {

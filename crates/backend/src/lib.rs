@@ -1,16 +1,16 @@
+use axum::Router;
+use axum::routing::{delete, get, post, put};
+use bindings::Bindings;
+
+use crate::routes::{auth, index, notes};
+use crate::services::notes::NoteService;
+
 pub mod config;
 mod extract;
 mod jwt;
 mod middleware;
 mod routes;
 mod services;
-
-use bindings::Bindings;
-use routes::*;
-use services::notes::NoteService;
-
-use axum::Router;
-use axum::routing::{delete, get, post, put};
 
 // async fn log_app_errors(request: Request, next: Next) -> Response {
 //     let response = next.run(request).await;

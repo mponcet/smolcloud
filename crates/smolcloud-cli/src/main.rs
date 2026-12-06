@@ -1,8 +1,7 @@
-use models::notes::{Note, NoteId};
-use smolcloud_api::BaseClient;
-
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand};
+use models::notes::{Note, NoteId};
+use smolcloud_api::BaseClient;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]

@@ -1,8 +1,8 @@
-use bindings::{ExposeSecret, SecretString};
-
 use std::time::Duration;
 
-use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, errors::Error};
+use bindings::{ExposeSecret, SecretString};
+use jsonwebtoken::errors::Error;
+use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use time::UtcDateTime;
 

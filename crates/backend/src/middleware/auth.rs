@@ -1,11 +1,10 @@
-use crate::extract::jwt::ExtractAccessToken;
-use crate::routes::auth::AuthError;
-use bindings::Bindings;
-
-use axum::extract::Request;
-use axum::extract::{FromRequestParts, State};
+use axum::extract::{FromRequestParts, Request, State};
 use axum::middleware::Next;
 use axum::response::IntoResponse;
+use bindings::Bindings;
+
+use crate::extract::jwt::ExtractAccessToken;
+use crate::routes::auth::AuthError;
 
 pub async fn jwt_auth<B>(
     State(bindings): State<B>,

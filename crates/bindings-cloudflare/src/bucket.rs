@@ -1,10 +1,9 @@
+use std::collections::HashMap;
+
 use bindings::{
     Bucket, BucketError, BucketGetOptionsBuilder, BucketListOptionsBuilder, BucketObject,
     BucketPutOptionsBuilder, BucketRange,
 };
-
-use std::collections::HashMap;
-
 use time::Timestamp;
 use worker::send::{IntoSendFuture, SendWrapper};
 use worker::{Date, GetOptionsBuilder, Include, ListOptionsBuilder, PutOptionsBuilder};
