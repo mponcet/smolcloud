@@ -15,7 +15,7 @@ tower-service = { workspace = true }
 tracing = { workspace = true }
 tracing-web = "0.1"
 tracing-subscriber = { workspace = true }
-time = { version = "0.3", features = ['wasm-bindgen'] }
+time = { workspace = true, features = ["wasm-bindgen", "formatting", "macros"] }
 
 webdav-backend = { path = "../webdav-backend", features = ["cloudflare"] }
 bindings-cloudflare = { path = "../bindings-cloudflare" }
