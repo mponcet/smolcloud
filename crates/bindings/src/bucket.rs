@@ -101,7 +101,7 @@ impl BucketObject {
     }
 
     pub fn size(&self) -> Option<u64> {
-        todo!()
+        self.size
     }
 
     pub fn body(&self) -> Option<&[u8]> {
