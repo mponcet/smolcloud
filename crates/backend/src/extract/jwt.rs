@@ -18,10 +18,9 @@ where
         parts: &mut axum::http::request::Parts,
         bindings: &B,
     ) -> Result<Self, Self::Rejection> {
-        let access_jwt_secret = bindings.secret("ACCESS_JWT_SECRET").map_err(|e| {
-            tracing::error!("ACCESS_JWT_SECRET is missing");
-            AuthError::Secret(e)
-        })?;
+        let access_jwt_secret = bindings
+            .secret("ACCESS_JWT_SECRET")
+            .inspect_err(|e| tracing::error!(error = ?e, "ACCESS_JWT_SECRET is missing"))?;
 
         if let Some(header) = parts.headers.get(http::header::AUTHORIZATION)
             && let Ok(header) = header.to_str()
@@ -50,18 +49,16 @@ where
         parts: &mut axum::http::request::Parts,
         bindings: &B,
     ) -> Result<Self, Self::Rejection> {
-        let refresh_jwt_secret = bindings.secret("REFRESH_JWT_SECRET").map_err(|e| {
-            tracing::error!("REFRESH_JWT_SECRET is missing");
-            AuthError::Secret(e)
-        })?;
+        let refresh_jwt_secret = bindings
+            .secret("REFRESH_JWT_SECRET")
+            .inspect_err(|e| tracing::error!(error = ?e, "REFRESH_JWT_SECRET is missing"))?;
 
         if let Some(header) = parts.headers.get(http::header::AUTHORIZATION)
             && let Ok(header) = header.to_str()
             && let Some((bearer, jwt)) = header.split_once(' ')
             && bearer.eq_ignore_ascii_case("Bearer")
         {
-            let claims = jwt::Claims::decode(jwt, Audience::Refresh, &refresh_jwt_secret)
-                .map_err(AuthError::Jwt)?;
+            let claims = jwt::Claims::decode(jwt, Audience::Refresh, &refresh_jwt_secret)?;
             Ok(ExtractRefreshToken(claims))
         } else {
             Err(AuthError::JwtNotFound)
