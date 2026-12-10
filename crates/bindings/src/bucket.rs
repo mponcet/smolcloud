@@ -5,7 +5,7 @@ use thiserror::Error;
 use time::Timestamp;
 
 #[derive(Error, Debug)]
-#[error("bucket error")]
+#[error("bucket error: {message}")]
 pub struct BucketError {
     pub message: String,
     #[source]

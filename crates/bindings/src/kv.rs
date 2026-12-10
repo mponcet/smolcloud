@@ -1,7 +1,7 @@
 use thiserror::Error;
 
 #[derive(Error, Debug)]
-#[error("kv error")]
+#[error("kv error: {message}")]
 pub struct KvError {
     pub message: String,
     #[source]
