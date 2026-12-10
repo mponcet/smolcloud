@@ -32,16 +32,16 @@ impl<'bucket> BucketGetOptionsBuilder for CloudflareGetOptionsBuilder<'bucket> {
     fn range(mut self, range: BucketRange) -> Self {
         let range = match range {
             BucketRange::Start { start } => Some(worker::Range::OffsetToEnd { offset: start }),
-            // length would overflow
-            BucketRange::RangeInclusive { start, end }
-                if end.checked_sub(start).unwrap_or(u64::MAX) == u64::MAX =>
-            {
-                None
+            BucketRange::RangeInclusive { start, end } => {
+                let range = match end.checked_sub(start).and_then(|d| d.checked_add(1)) {
+                    Some(length) => worker::Range::OffsetWithLength {
+                        offset: start,
+                        length,
+                    },
+                    None => worker::Range::OffsetToEnd { offset: start },
+                };
+                Some(range)
             }
-            BucketRange::RangeInclusive { start, end } => Some(worker::Range::OffsetWithLength {
-                offset: start,
-                length: end - start + 1,
-            }),
             BucketRange::Suffix { suffix } => Some(worker::Range::Suffix { suffix }),
         };
 
