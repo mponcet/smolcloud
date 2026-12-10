@@ -13,7 +13,13 @@ struct CloudflareGetOptionsBuilder<'bucket> {
 }
 
 pub struct CloudflareBucket {
-    pub bucket: worker::Bucket,
+    bucket: worker::Bucket,
+}
+
+impl From<worker::Bucket> for CloudflareBucket {
+    fn from(bucket: worker::Bucket) -> CloudflareBucket {
+        Self { bucket }
+    }
 }
 
 fn timestamp_from_date(date: Date) -> Option<Timestamp> {

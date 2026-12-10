@@ -41,15 +41,3 @@ impl bindings::Bindings for CloudflareBindings {
             })
     }
 }
-
-impl From<worker::Bucket> for CloudflareBucket {
-    fn from(bucket: worker::Bucket) -> CloudflareBucket {
-        Self { bucket }
-    }
-}
-
-impl From<worker::kv::KvStore> for CloudflareKv {
-    fn from(value: worker::kv::KvStore) -> Self {
-        Self(value)
-    }
-}

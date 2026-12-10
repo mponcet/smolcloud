@@ -2,7 +2,15 @@ use bindings::{KvError, KvPutOptionsBuilder, KvStore};
 use worker::kv::PutOptionsBuilder;
 use worker::send::IntoSendFuture;
 
-pub struct CloudflareKv(pub worker::KvStore);
+pub struct CloudflareKv {
+    kv: worker::KvStore,
+}
+
+impl From<worker::kv::KvStore> for CloudflareKv {
+    fn from(kv: worker::kv::KvStore) -> Self {
+        Self { kv }
+    }
+}
 
 struct CloudflareKvPutOptionsBuilder {
     builder: Result<PutOptionsBuilder, worker::KvError>,
@@ -43,7 +51,7 @@ impl KvPutOptionsBuilder for CloudflareKvPutOptionsBuilder {
 impl KvStore for CloudflareKv {
     async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, KvError> {
         async move {
-            self.0.get(key).bytes().await.map_err(|e| KvError {
+            self.kv.get(key).bytes().await.map_err(|e| KvError {
                 message: "kv get failed".into(),
                 source: e.into(),
             })
@@ -54,14 +62,14 @@ impl KvStore for CloudflareKv {
 
     fn put(&self, key: &str, value: &[u8]) -> impl KvPutOptionsBuilder {
         CloudflareKvPutOptionsBuilder {
-            builder: self.0.put_bytes(key, value),
+            builder: self.kv.put_bytes(key, value),
             expiration_unix_timestamp: None,
         }
     }
 
     async fn delete(&self, key: &str) -> Result<(), KvError> {
         async move {
-            self.0.delete(key).await.map_err(|e| KvError {
+            self.kv.delete(key).await.map_err(|e| KvError {
                 message: "kv delete failed".into(),
                 source: e.into(),
             })
