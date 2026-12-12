@@ -13,7 +13,7 @@ use crate::error::WebdavError;
 use crate::webdav::{ResourceKind, WebdavPath};
 
 const FORMAT_RFC9110: StaticFormatDescription = time::macros::format_description!(
-    "[weekday repr:short], [day] [month repr:short] [year] [hour]:[minute]:[second] GMT"
+    "[weekday repr:short], [day padding:zero] [month repr:short] [year] [hour]:[minute]:[second] GMT"
 );
 
 enum ResourceTypeElement {
