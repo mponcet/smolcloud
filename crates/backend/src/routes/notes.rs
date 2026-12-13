@@ -7,7 +7,6 @@ use models::notes::{Note, NoteId, NoteMetadata};
 use crate::routes::error::ApiError;
 use crate::services::notes::NoteService;
 
-#[cfg_attr(feature = "cloudflare", worker::send)]
 pub async fn get<B>(
     State(service): State<NoteService<B>>,
     Path(id): Path<NoteId>,
@@ -22,7 +21,6 @@ where
         .map_err(ApiError::from)
 }
 
-#[cfg_attr(feature = "cloudflare", worker::send)]
 pub async fn get_all<B>(
     State(service): State<NoteService<B>>,
 ) -> Result<Json<Vec<NoteMetadata>>, ApiError>
@@ -36,7 +34,6 @@ where
         .map_err(ApiError::from)
 }
 
-#[cfg_attr(feature = "cloudflare", worker::send)]
 pub async fn create<B>(
     State(service): State<NoteService<B>>,
     Json(note): Json<Note>,
@@ -51,7 +48,6 @@ where
         .map_err(ApiError::from)
 }
 
-#[cfg_attr(feature = "cloudflare", worker::send)]
 pub async fn update<B>(
     State(service): State<NoteService<B>>,
     Path(id): Path<NoteId>,
@@ -63,7 +59,6 @@ where
     service.update(id, note).await.map_err(ApiError::from)
 }
 
-#[cfg_attr(feature = "cloudflare", worker::send)]
 pub async fn delete<B>(
     State(service): State<NoteService<B>>,
     Path(id): Path<NoteId>,

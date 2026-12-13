@@ -17,5 +17,5 @@ tracing-web = "0.1"
 tracing-subscriber = { workspace = true }
 time = { version = "0.3", features = ['wasm-bindgen'] }
 
-backend = { path = "../backend", features = ["cloudflare"] }
+backend = { path = "../backend" }
 bindings-cloudflare = { path = "../bindings-cloudflare" }
