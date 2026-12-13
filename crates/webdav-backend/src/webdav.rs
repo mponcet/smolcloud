@@ -40,6 +40,18 @@ impl WebdavPath {
         }
     }
 
+    pub fn is_root(&self) -> bool {
+        self.as_str() == "/"
+    }
+
+    pub fn folder(&self) -> WebdavPath {
+        let pos = self
+            .as_str()
+            .rfind('/')
+            .expect("uri path always contains '/'");
+        WebdavPath(Cow::Owned(self.as_str()[..pos + 1].to_string()))
+    }
+
     pub async fn kind(&self, bucket: &impl Bucket) -> Result<ResourceKind, BucketError> {
         let prefix = self.prefix();
         let is_collection = !bucket

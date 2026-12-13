@@ -22,8 +22,8 @@ where
         "GET" => routes::get(state, path, req).await.into_response(),
         "HEAD" => routes::head(state, path, req).await.into_response(),
         // "POST" => routes::post(state, path, req).await.into_response(),
-        // "PUT" => routes::put(state, path, req).await.into_response(),
-        // "DELETE" => routes::delete(state, path, req).await.into_response(),
+        "PUT" => routes::put(state, path, req).await.into_response(),
+        "DELETE" => routes::delete(state, path, req).await.into_response(),
         // "TRACE" => routes::trace(state, path, req).await.into_response(),
         "PROPFIND" => routes::propfind(state, path, req).await.into_response(),
         // "PROPPATCH" => routes::proppatch(state, path, req).await.into_response(),
@@ -41,7 +41,7 @@ where
     B: Bindings,
 {
     Router::new()
-        .route("/", any(webdav_router::<B>))
+        // .route("/", any(webdav_router::<B>))
         .route("/{*path}", any(webdav_router::<B>))
         .with_state(bindings)
 }

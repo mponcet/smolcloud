@@ -13,7 +13,9 @@ mod put;
 mod trace;
 mod unlock;
 
+pub use self::delete::delete;
 pub use self::get::get;
 pub use self::head::head;
 pub use self::options::options;
 pub use self::propfind::propfind;
+pub use self::put::put;

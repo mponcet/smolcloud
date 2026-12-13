@@ -24,7 +24,7 @@ enum ResourceTypeElement {
 impl fmt::Display for ResourceTypeElement {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ResourceTypeElement::Collection => write!(f, "<D:Collection/>"),
+            ResourceTypeElement::Collection => write!(f, "<D:collection/>"),
             ResourceTypeElement::File => write!(f, ""),
         }
     }
