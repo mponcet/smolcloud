@@ -1,4 +1,3 @@
-use secrecy::SecretString;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -8,5 +7,3 @@ pub struct SecretError {
     #[source]
     pub source: anyhow::Error,
 }
-
-pub type SecretFn = dyn Fn(&str) -> Result<SecretString, SecretError> + Sync + Send + 'static;

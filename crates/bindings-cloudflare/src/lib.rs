@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-pub use bindings::{SecretError, SecretFn, SecretString};
+pub use bindings::{SecretError, SecretString};
 use worker::Env;
 
 pub use crate::bucket::CloudflareBucket;

@@ -109,7 +109,7 @@ impl BucketObject {
     }
 }
 
-pub trait Bucket: Send + Sync {
+pub trait Bucket {
     fn head(
         &self,
         key: &str,
