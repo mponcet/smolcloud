@@ -17,5 +17,5 @@ tracing-web = "0.1"
 tracing-subscriber = { workspace = true }
 time = { workspace = true, features = ["wasm-bindgen", "formatting", "macros"] }
 
-webdav-backend = { path = "../webdav-backend", features = ["cloudflare"] }
+webdav-backend = { path = "../webdav-backend" }
 bindings-cloudflare = { path = "../bindings-cloudflare" }

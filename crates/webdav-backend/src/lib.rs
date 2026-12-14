@@ -8,7 +8,6 @@ use bindings::Bindings;
 use crate::webdav::WebdavPath;
 
 mod config;
-mod error;
 mod http;
 mod routes;
 mod webdav;

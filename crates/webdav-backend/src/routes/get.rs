@@ -5,14 +5,9 @@ use axum::response::{IntoResponse, Response};
 use bindings::{Bindings, Bucket, BucketGetOptionsBuilder};
 
 use crate::config;
-use crate::error::WebdavError;
 use crate::webdav::{ResourceKind, WebdavPath};
 
-pub async fn get<B>(
-    State(bindings): State<B>,
-    path: WebdavPath,
-    _req: Request,
-) -> Result<Response<Body>, WebdavError>
+pub async fn get<B>(State(bindings): State<B>, path: WebdavPath, _req: Request) -> impl IntoResponse
 where
     B: Bindings,
 {
@@ -20,36 +15,38 @@ where
         .bucket(config::BUCKET_NAME)
         .expect("bucket binding must be configured");
 
-    match path
-        .kind(&bucket)
-        .await
-        .inspect_err(|e| tracing::error!(error = ?e, "webdav internal error"))?
-    {
-        ResourceKind::File { key, .. } => {
-            let object = bucket
-                .get(&key)
-                .execute()
-                .await
-                .inspect_err(|e| tracing::error!(error = ?e, "webdav internal error"))?;
+    match path.kind(&bucket).await {
+        Ok(ResourceKind::File { key, .. }) => {
+            let object = match bucket.get(&key).execute().await {
+                Ok(object) => object,
+                Err(e) => {
+                    tracing::error!(error = ?e, "webdav internal error");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+            };
 
             match object {
-                Some(object) => Ok(Response::builder()
+                Some(object) => Response::builder()
                     .status(StatusCode::OK)
                     .header("Content-Type", "application/octet-stream")
                     .body(object.body.map_or_default(Body::from))
-                    .unwrap()),
-                None => Err(WebdavError::NotFound),
+                    .unwrap(),
+                None => StatusCode::NOT_FOUND.into_response(),
             }
         }
-        ResourceKind::Collection { .. } if path.as_str().ends_with('/') => {
-            Ok(StatusCode::OK.into_response())
+        Ok(ResourceKind::Collection { .. }) if path.as_str().ends_with('/') => {
+            StatusCode::OK.into_response()
         }
-        ResourceKind::Collection { .. } => Ok(Response::builder()
+        Ok(ResourceKind::Collection { .. }) => Response::builder()
             .status(StatusCode::MOVED_PERMANENTLY)
             .header("Location", format!("{}/", path.as_str()))
             .body(Body::empty())
-            .unwrap()),
+            .unwrap(),
 
-        ResourceKind::NotFound => Err(WebdavError::NotFound),
+        Ok(ResourceKind::NotFound) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => {
+            tracing::error!(error = ?e, "webdav internal error");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
 }

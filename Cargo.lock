@@ -232,7 +232,6 @@ dependencies = [
  "tower-service",
  "tracing",
  "uuid",
- "worker",
 ]
 
 [[package]]
@@ -2778,11 +2777,9 @@ dependencies = [
  "axum",
  "bindings",
  "percent-encoding",
- "thiserror 2.0.18",
  "time",
  "tower-service",
  "tracing",
- "worker",
 ]
 
 [[package]]

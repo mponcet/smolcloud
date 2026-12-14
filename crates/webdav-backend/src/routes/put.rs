@@ -2,18 +2,13 @@ use axum::RequestExt;
 use axum::body::Bytes;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
+use axum::response::IntoResponse;
 use bindings::{Bindings, Bucket, BucketPutOptionsBuilder};
 
 use crate::config;
-use crate::error::WebdavError;
 use crate::webdav::WebdavPath;
 
-pub async fn put<B>(
-    bindings: State<B>,
-    path: WebdavPath,
-    req: Request,
-) -> Result<Response, WebdavError>
+pub async fn put<B>(bindings: State<B>, path: WebdavPath, req: Request) -> impl IntoResponse
 where
     B: Bindings,
 {
@@ -26,16 +21,24 @@ where
         || bucket
             .head(&folder.prefix())
             .await
-            .is_ok_and(|v| v.is_some())
+            .is_ok_and(|object| object.is_some())
     {
-        let body = req
-            .extract::<Bytes, _>()
-            .await
-            .map_err(|_| WebdavError::Internal)?;
-        bucket.put(path.key(), &body).execute().await?;
+        let bytes = match req.extract::<Bytes, _>().await {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                tracing::error!(error = ?e, "failed extracting bytes");
+                return StatusCode::INTERNAL_SERVER_ERROR;
+            }
+        };
 
-        Ok(StatusCode::OK.into_response())
+        match bucket.put(path.key(), &bytes).execute().await {
+            Ok(_) => StatusCode::OK,
+            Err(e) => {
+                tracing::error!(error = ?e, "webdav internal error");
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+        }
     } else {
-        Err(WebdavError::Conflict)
+        StatusCode::CONFLICT
     }
 }

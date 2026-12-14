@@ -9,7 +9,6 @@ use time::Timestamp;
 use time::format_description::StaticFormatDescription;
 
 use crate::config;
-use crate::error::WebdavError;
 use crate::webdav::{ResourceKind, WebdavPath};
 
 const FORMAT_RFC9110: StaticFormatDescription = time::macros::format_description!(
@@ -68,11 +67,7 @@ impl fmt::Display for ResponseElement {
     }
 }
 
-pub async fn propfind<B>(
-    bindings: State<B>,
-    path: WebdavPath,
-    _req: Request,
-) -> Result<Response<Body>, WebdavError>
+pub async fn propfind<B>(bindings: State<B>, path: WebdavPath, _req: Request) -> impl IntoResponse
 where
     B: Bindings,
 {
@@ -80,11 +75,15 @@ where
         .bucket(config::BUCKET_NAME)
         .expect("bucket binding must be configured");
 
-    let body = match path
-        .kind(&bucket)
-        .await
-        .inspect_err(|e| tracing::error!(error = ?e, "webdav internal error"))?
-    {
+    let kind = match path.kind(&bucket).await {
+        Ok(kind) => kind,
+        Err(e) => {
+            tracing::error!(error = ?e, "webdav internal error");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+
+    let body = match kind {
         ResourceKind::File {
             getcontentlength,
             getlastmodified,
@@ -103,19 +102,20 @@ where
         }
         ResourceKind::Collection { prefix } => {
             if !path.as_str().ends_with('/') {
-                return Ok(Response::builder()
+                return Response::builder()
                     .status(StatusCode::MOVED_PERMANENTLY)
                     .header("Location", format!("{}/", path.as_str()))
                     .body(Body::empty())
-                    .unwrap());
+                    .unwrap()
+                    .into_response();
             } else {
-                let list = bucket
-                    .list()
-                    .prefix(&prefix)
-                    .delimiter("/")
-                    .execute()
-                    .await
-                    .inspect_err(|e| tracing::error!(error = ?e, "webdav internal error"))?;
+                let list = match bucket.list().prefix(&prefix).delimiter("/").execute().await {
+                    Ok(list) => list,
+                    Err(e) => {
+                        tracing::error!(error = ?e, "webdav internal error");
+                        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                    }
+                };
 
                 let responses = list
                     .iter()
@@ -148,12 +148,13 @@ where
                 )
             }
         }
-        ResourceKind::NotFound => return Ok(StatusCode::NOT_FOUND.into_response()),
+        ResourceKind::NotFound => return StatusCode::NOT_FOUND.into_response(),
     };
 
-    Ok(Response::builder()
+    Response::builder()
         .status(StatusCode::MULTI_STATUS)
         .header("Content-Type", "application/xml; charset=utf-8")
         .body(Body::from(body))
-        .unwrap())
+        .unwrap()
+        .into_response()
 }

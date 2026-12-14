@@ -5,14 +5,13 @@ use axum::response::{IntoResponse, Response};
 use bindings::Bindings;
 
 use crate::config;
-use crate::error::WebdavError;
 use crate::webdav::{ResourceKind, WebdavPath};
 
 pub async fn head<B>(
     State(bindings): State<B>,
     path: WebdavPath,
     _req: Request,
-) -> Result<Response<Body>, WebdavError>
+) -> impl IntoResponse
 where
     B: Bindings,
 {
@@ -20,11 +19,15 @@ where
         .bucket(config::BUCKET_NAME)
         .expect("bucket binding must be configured");
 
-    match path.kind(&bucket).await? {
-        ResourceKind::File { .. } | ResourceKind::Collection { .. } => Ok(Response::builder()
+    match path.kind(&bucket).await {
+        Ok(ResourceKind::File { .. }) | Ok(ResourceKind::Collection { .. }) => Response::builder()
             .status(StatusCode::OK)
             .body(Body::empty())
-            .unwrap()),
-        ResourceKind::NotFound => Ok(StatusCode::NOT_FOUND.into_response()),
+            .unwrap(),
+        Ok(ResourceKind::NotFound) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => {
+            tracing::error!(error = ?e, "webdav internal error");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
 }
