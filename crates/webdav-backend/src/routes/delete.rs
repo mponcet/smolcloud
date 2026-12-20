@@ -22,7 +22,13 @@ where
                 StatusCode::INTERNAL_SERVER_ERROR
             }
         },
-        Ok(ResourceKind::Collection { .. }) => StatusCode::NOT_IMPLEMENTED,
+        Ok(ResourceKind::Collection { .. }) => {
+            todo!(
+                "The DELETE method on a collection MUST act as if a Depth: infinity
+                   header was used on it.  A client MUST NOT submit a Depth header with
+                   a DELETE on a collection with any value but infinity."
+            )
+        }
         Ok(ResourceKind::NotFound) => StatusCode::NOT_FOUND,
         Err(e) => {
             tracing::error!(error = ?e, "webdav internal error");

@@ -26,7 +26,7 @@ where
         // "TRACE" => routes::trace(state, path, req).await.into_response(),
         "PROPFIND" => routes::propfind(state, path, req).await.into_response(),
         // "PROPPATCH" => routes::proppatch(state, path, req).await.into_response(),
-        // "MKCOL" => routes::mkcol(state, path, req).await.into_response(),
+        "MKCOL" => routes::mkcol(state, path, req).await.into_response(),
         // "COPY" => routes::copy(state, path, req).await.into_response(),
         // "MOVE" => routes::r#move(state, path, req).await.into_response(),
         // "LOCK" => routes::lock(state, path, req).await.into_response(),
@@ -40,7 +40,7 @@ where
     B: Bindings,
 {
     Router::new()
-        // .route("/", any(webdav_router::<B>))
+        .route("/", any(webdav_router::<B>))
         .route("/{*path}", any(webdav_router::<B>))
         .with_state(bindings)
 }

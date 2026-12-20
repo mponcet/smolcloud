@@ -16,7 +16,7 @@ where
         .bucket(config::BUCKET_NAME)
         .expect("bucket binding must be configured");
 
-    let folder = path.folder();
+    let folder = path.collection();
     if folder.is_root()
         || bucket
             .head(&folder.prefix())

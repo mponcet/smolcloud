@@ -40,16 +40,39 @@ impl WebdavPath {
         }
     }
 
+    pub fn is_file(&self) -> bool {
+        !self.as_str().ends_with('/')
+    }
+
+    pub fn is_collection(&self) -> bool {
+        self.as_str().ends_with('/')
+    }
+
     pub fn is_root(&self) -> bool {
         self.as_str() == "/"
     }
 
-    pub fn folder(&self) -> WebdavPath {
+    pub fn collection(&self) -> WebdavPath {
         let pos = self
             .as_str()
             .rfind('/')
             .expect("uri path always contains '/'");
         WebdavPath(Cow::Owned(self.as_str()[..pos + 1].to_string()))
+    }
+
+    pub fn parent_collection(&self) -> WebdavPath {
+        if self.is_root() {
+            WebdavPath::new("/".into())
+        } else if self.is_file() {
+            self.collection()
+        } else {
+            let pos = self
+                .as_str()
+                .trim_suffix('/')
+                .rfind('/')
+                .expect("uri path always contains '/'");
+            WebdavPath(Cow::Owned(self.as_str()[..pos + 1].to_string()))
+        }
     }
 
     pub async fn kind(&self, bucket: &impl Bucket) -> Result<ResourceKind, BucketError> {
