@@ -1,10 +1,10 @@
 use std::fmt;
 
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use bindings::{Bindings, Bucket, BucketListOptionsBuilder};
+use bindings::{Bindings, Bucket, BucketListOptionsBuilder, BucketObject, BucketObjects};
 use time::Timestamp;
 use time::format_description::StaticFormatDescription;
 
@@ -67,7 +67,7 @@ impl fmt::Display for ResponseElement {
     }
 }
 
-pub async fn propfind<B>(bindings: State<B>, path: WebdavPath, _req: Request) -> impl IntoResponse
+pub async fn propfind<B>(bindings: State<B>, path: WebdavPath) -> impl IntoResponse
 where
     B: Bindings,
 {
@@ -118,22 +118,26 @@ where
                 };
 
                 let responses = list
+                    .objects()
                     .iter()
                     .map(|object| {
-                        let resourcetype = if object.key.ends_with('/') {
-                            ResourceTypeElement::Collection
-                        } else {
-                            ResourceTypeElement::File
-                        };
-
                         ResponseElement {
-                            href: format!("/{}", object.key),
-                            resourcetype,
-                            getcontentlength: object.size,
-                            getlastmodified: object.modified,
+                            href: format!("/{}", object.key()),
+                            resourcetype: ResourceTypeElement::File,
+                            getcontentlength: object.size(),
+                            getlastmodified: object.modified(),
                         }
                         .to_string()
                     })
+                    .chain(list.common_prefixes().into_iter().map(|prefix| {
+                        ResponseElement {
+                            href: format!("/{}", prefix),
+                            resourcetype: ResourceTypeElement::Collection,
+                            getcontentlength: None,
+                            getlastmodified: None,
+                        }
+                        .to_string()
+                    }))
                     .collect::<String>();
 
                 let root_response = ResponseElement {

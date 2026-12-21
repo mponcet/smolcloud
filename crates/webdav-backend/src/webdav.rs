@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use bindings::{Bucket, BucketError, BucketListOptionsBuilder};
+use bindings::{Bucket, BucketError, BucketListOptionsBuilder, BucketObject, BucketObjects};
 use time::Timestamp;
 
 #[derive(Debug)]
@@ -83,14 +83,15 @@ impl WebdavPath {
             .limit(1)
             .execute()
             .await?
+            .objects()
             .is_empty();
         if is_collection {
             Ok(ResourceKind::Collection { prefix })
         } else if let Some(object) = bucket.head(self.key()).await? {
             Ok(ResourceKind::File {
                 key: self.key().to_string(),
-                getcontentlength: object.size,
-                getlastmodified: object.modified,
+                getcontentlength: object.size(),
+                getlastmodified: object.modified(),
             })
         } else {
             Ok(ResourceKind::NotFound)

@@ -1,5 +1,5 @@
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use bindings::Bindings;
@@ -7,11 +7,7 @@ use bindings::Bindings;
 use crate::config;
 use crate::webdav::{ResourceKind, WebdavPath};
 
-pub async fn head<B>(
-    State(bindings): State<B>,
-    path: WebdavPath,
-    _req: Request,
-) -> impl IntoResponse
+pub async fn head<B>(State(bindings): State<B>, path: WebdavPath) -> impl IntoResponse
 where
     B: Bindings,
 {

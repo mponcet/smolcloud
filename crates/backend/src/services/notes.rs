@@ -1,6 +1,6 @@
 use bindings::{
     Bindings, Bucket, BucketGetOptionsBuilder, BucketListOptionsBuilder, BucketObject,
-    BucketPutOptionsBuilder,
+    BucketObjectBody, BucketObjects, BucketPutOptionsBuilder,
 };
 use models::notes::{Note, NoteId, NoteMetadata};
 
@@ -28,24 +28,17 @@ impl<B: Bindings> NoteService<B> {
             .map_err(|_| ServiceError::NotFound)?;
 
         if let Some(object) = result {
-            let BucketObject {
-                body,
-                custom_metadata,
-                ..
-            } = object;
-            let custom_metadata = custom_metadata.ok_or(ServiceError::Internal)?;
+            let custom_metadata = object.custom_metadata().ok_or(ServiceError::Internal)?;
 
             let title = custom_metadata
                 .get("title")
                 .ok_or(ServiceError::Internal)?
                 .clone();
-            let content = body.and_then(|b| {
-                String::from_utf8(b)
-                    .map_err(|e| {
-                        tracing::debug!("invalid note content: {e}");
-                    })
-                    .ok()
-            });
+            let content = match object.body().ok_or(ServiceError::NotFound)?.bytes().await {
+                Some(v) => Some(String::from_utf8(v).map_err(|_| ServiceError::Internal)?),
+                None => None,
+            };
+
             Ok(Note { title, content })
         } else {
             Err(ServiceError::NotFound)
@@ -64,13 +57,14 @@ impl<B: Bindings> NoteService<B> {
             .map_err(ServiceError::Bucket)?;
 
         Ok(result
+            .objects()
             .into_iter()
             .filter_map(|object| {
-                let metadata = object.custom_metadata?;
+                let metadata = object.custom_metadata()?;
                 match NoteMetadata::try_from(metadata) {
                     Ok(metadata) => Some(metadata),
                     Err(e) => {
-                        tracing::debug!("object '{}': {e}", object.key);
+                        tracing::debug!("object '{}': {e}", object.key());
                         None
                     }
                 }

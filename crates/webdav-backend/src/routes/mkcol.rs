@@ -1,4 +1,4 @@
-use axum::extract::{Request, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use bindings::{Bindings, Bucket, BucketPutOptionsBuilder};
@@ -6,7 +6,7 @@ use bindings::{Bindings, Bucket, BucketPutOptionsBuilder};
 use crate::config;
 use crate::webdav::{ResourceKind, WebdavPath};
 
-pub async fn mkcol<B>(bindings: State<B>, path: WebdavPath, _req: Request) -> impl IntoResponse
+pub async fn mkcol<B>(bindings: State<B>, path: WebdavPath) -> impl IntoResponse
 where
     B: Bindings,
 {

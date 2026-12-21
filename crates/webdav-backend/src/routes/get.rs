@@ -1,13 +1,13 @@
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use bindings::{Bindings, Bucket, BucketGetOptionsBuilder};
+use bindings::{Bindings, Bucket, BucketGetOptionsBuilder, BucketObject, BucketObjectBody};
 
 use crate::config;
 use crate::webdav::{ResourceKind, WebdavPath};
 
-pub async fn get<B>(State(bindings): State<B>, path: WebdavPath, _req: Request) -> impl IntoResponse
+pub async fn get<B>(State(bindings): State<B>, path: WebdavPath) -> impl IntoResponse
 where
     B: Bindings,
 {
@@ -26,11 +26,21 @@ where
             };
 
             match object {
-                Some(object) => Response::builder()
-                    .status(StatusCode::OK)
-                    .header("Content-Type", "application/octet-stream")
-                    .body(object.body.map_or_default(Body::from))
-                    .unwrap(),
+                Some(object) => {
+                    let body = match object.body() {
+                        Some(body) => match body.bytes().await {
+                            Some(bytes) => Body::from(bytes),
+                            None => Body::empty(),
+                        },
+                        None => Body::empty(),
+                    };
+
+                    Response::builder()
+                        .status(StatusCode::OK)
+                        .header("Content-Type", "application/octet-stream")
+                        .body(body)
+                        .unwrap()
+                }
                 None => StatusCode::NOT_FOUND.into_response(),
             }
         }
