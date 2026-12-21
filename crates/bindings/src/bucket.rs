@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::future::Future;
 use std::str::FromStr;
 
 use thiserror::Error;
@@ -10,6 +11,66 @@ pub struct BucketError {
     pub message: String,
     #[source]
     pub source: anyhow::Error,
+}
+
+pub trait Bucket {
+    type Object: BucketObject + Send + 'static;
+
+    fn head(
+        &self,
+        key: &str,
+    ) -> impl Future<Output = Result<Option<Self::Object>, BucketError>> + Send;
+    fn get(&self, key: &str) -> impl BucketGetOptionsBuilder;
+    fn put(&self, key: &str, data: &[u8]) -> impl BucketPutOptionsBuilder;
+    fn delete(&self, key: &str) -> impl Future<Output = Result<(), BucketError>> + Send;
+    fn list(&self) -> impl BucketListOptionsBuilder;
+}
+
+pub trait BucketGetOptionsBuilder {
+    type Object: BucketObject + Send + 'static;
+
+    fn range(self, range: BucketRange) -> Self;
+    fn execute(self) -> impl Future<Output = Result<Option<Self::Object>, BucketError>> + Send;
+}
+
+pub trait BucketPutOptionsBuilder {
+    type Object: BucketObject + Send + 'static;
+
+    fn custom_metadata(self, metadata: HashMap<String, String>) -> Self;
+    fn execute(self) -> impl Future<Output = Result<Option<Self::Object>, BucketError>> + Send;
+}
+
+pub trait BucketListOptionsBuilder {
+    type Objects: BucketObjects + Send + 'static;
+
+    fn limit(self, limit: u32) -> Self;
+    fn prefix(self, prefix: &str) -> Self;
+    fn delimiter(self, delimiter: &str) -> Self;
+    fn include_custom_metadata(self) -> Self;
+    fn execute(self) -> impl Future<Output = Result<Self::Objects, BucketError>> + Send;
+}
+
+pub trait BucketObject {
+    type Body<'body>: BucketObjectBody + Send
+    where
+        Self: 'body;
+
+    fn key(&self) -> String;
+    fn size(&self) -> Option<u64>;
+    fn modified(&self) -> Option<Timestamp>;
+    fn body(&self) -> Option<Self::Body<'_>>;
+    fn custom_metadata(&self) -> Option<HashMap<String, String>>;
+}
+
+pub trait BucketObjectBody {
+    fn bytes(self) -> impl Future<Output = Option<Vec<u8>>> + Send;
+}
+
+pub trait BucketObjects {
+    type Object: BucketObject + Send + 'static;
+
+    fn objects(&self) -> Vec<Self::Object>;
+    fn common_prefixes(&self) -> Vec<String>;
 }
 
 pub enum BucketRange {
@@ -67,57 +128,6 @@ impl FromStr for BucketRange {
             _ => Err(format!("failed to parse range: {range}")),
         }
     }
-}
-
-pub trait BucketGetOptionsBuilder {
-    fn range(self, range: BucketRange) -> Self;
-    fn execute(self) -> impl Future<Output = Result<Option<BucketObject>, BucketError>> + Send;
-}
-
-pub trait BucketPutOptionsBuilder {
-    fn custom_metadata(self, metadata: HashMap<String, String>) -> Self;
-    fn execute(self) -> impl Future<Output = Result<Option<BucketObject>, BucketError>> + Send;
-}
-
-pub trait BucketListOptionsBuilder {
-    fn limit(self, limit: u32) -> Self;
-    fn prefix(self, prefix: &str) -> Self;
-    fn delimiter(self, delimiter: &str) -> Self;
-    fn include_custom_metadata(self) -> Self;
-    fn execute(self) -> impl Future<Output = Result<Vec<BucketObject>, BucketError>> + Send;
-}
-
-pub struct BucketObject {
-    pub key: String,
-    pub size: Option<u64>,
-    pub modified: Option<Timestamp>,
-    pub body: Option<Vec<u8>>,
-    pub custom_metadata: Option<HashMap<String, String>>,
-}
-
-impl BucketObject {
-    pub fn key(&self) -> &str {
-        self.key.as_str()
-    }
-
-    pub fn size(&self) -> Option<u64> {
-        self.size
-    }
-
-    pub fn body(&self) -> Option<&[u8]> {
-        self.body.as_deref()
-    }
-}
-
-pub trait Bucket {
-    fn head(
-        &self,
-        key: &str,
-    ) -> impl Future<Output = Result<Option<BucketObject>, BucketError>> + Send;
-    fn get(&self, key: &str) -> impl BucketGetOptionsBuilder;
-    fn put(&self, key: &str, data: &[u8]) -> impl BucketPutOptionsBuilder;
-    fn delete(&self, key: &str) -> impl Future<Output = Result<(), BucketError>> + Send;
-    fn list(&self) -> impl BucketListOptionsBuilder;
 }
 
 #[cfg(test)]

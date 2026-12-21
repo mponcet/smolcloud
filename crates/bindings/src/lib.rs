@@ -2,7 +2,7 @@ pub use secrecy::{ExposeSecret, SecretString};
 
 pub use crate::bucket::{
     Bucket, BucketError, BucketGetOptionsBuilder, BucketListOptionsBuilder, BucketObject,
-    BucketPutOptionsBuilder, BucketRange,
+    BucketObjectBody, BucketObjects, BucketPutOptionsBuilder, BucketRange,
 };
 pub use crate::kv::{KvError, KvPutOptionsBuilder, KvStore};
 pub use crate::secret::SecretError;
