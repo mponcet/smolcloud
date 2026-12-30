@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use bindings::{Bucket, BucketError, BucketListOptionsBuilder, BucketObject, BucketObjects};
+use serde::{Deserialize, Serialize};
 use time::Timestamp;
 
 #[derive(Debug)]

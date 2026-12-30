@@ -8,6 +8,8 @@ anyhow = { workspace = true }
 axum = { workspace = true }
 bindings = { path = "../bindings" }
 percent-encoding = { workspace = true }
+quick-xml = { workspace = true }
+serde = { workspace = true }
 tower-service = { workspace = true }
 tracing = { workspace = true }
 time = { version = "0.3", features = ["formatting", "macros"] }

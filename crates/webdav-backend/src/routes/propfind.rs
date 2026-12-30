@@ -1,15 +1,72 @@
 use std::fmt;
 
-use axum::body::Body;
-use axum::extract::State;
+use axum::body::{Body, to_bytes};
+use axum::extract::{FromRequest, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use bindings::{Bindings, Bucket, BucketListOptionsBuilder, BucketObject, BucketObjects};
+use quick_xml::de::from_str;
+use serde::Deserialize;
 use time::Timestamp;
 use time::format_description::StaticFormatDescription;
 
 use crate::config;
 use crate::webdav::{ResourceKind, WebdavPath};
+
+#[derive(Debug, Deserialize)]
+pub struct PropfindRequest {
+    prop: Prop,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Prop {
+    #[serde(rename = "$value", default)]
+    properties: Vec<DavProperty>,
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+pub enum DavProperty {
+    #[serde(rename = "displayname")]
+    DisplayName,
+    #[serde(rename = "creationdate")]
+    CreationDate,
+    #[serde(rename = "getcontenttype")]
+    GetContentType,
+    #[serde(rename = "getcontentlength")]
+    GetContentLenth,
+    #[serde(rename = "getetag")]
+    GetEtag,
+    #[serde(rename = "getlastmodified")]
+    GetLastModified,
+    #[serde(rename = "resourcetype")]
+    ResourceType,
+    #[serde(other)]
+    Other,
+}
+
+impl PropfindRequest {
+    pub fn properties(&self) -> &[DavProperty] {
+        self.prop.properties.as_slice()
+    }
+}
+
+impl<B> FromRequest<B> for PropfindRequest
+where
+    B: Bindings,
+{
+    type Rejection = StatusCode;
+
+    async fn from_request(req: Request, _bindings: &B) -> Result<Self, Self::Rejection> {
+        let Ok(body) = to_bytes(req.into_body(), usize::MAX).await else {
+            return Err(StatusCode::BAD_REQUEST);
+        };
+        let Ok(body) = str::from_utf8(body.as_ref()) else {
+            return Err(StatusCode::BAD_REQUEST);
+        };
+
+        from_str(body).map_err(|_| StatusCode::BAD_REQUEST)
+    }
+}
 
 const FORMAT_RFC9110: StaticFormatDescription = time::macros::format_description!(
     "[weekday repr:short], [day padding:zero] [month repr:short] [year] [hour]:[minute]:[second] GMT"
@@ -67,10 +124,16 @@ impl fmt::Display for ResponseElement {
     }
 }
 
-pub async fn propfind<B>(bindings: State<B>, path: WebdavPath) -> impl IntoResponse
+pub async fn propfind<B>(
+    bindings: State<B>,
+    path: WebdavPath,
+    request: PropfindRequest,
+) -> impl IntoResponse
 where
     B: Bindings,
 {
+    tracing::debug!(request = ?request);
+
     let bucket = bindings
         .bucket(config::BUCKET_NAME)
         .expect("bucket binding must be configured");
@@ -161,4 +224,42 @@ where
         .body(Body::from(body))
         .unwrap()
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quick_xml::de::from_str;
+
+    #[test]
+    fn parse_propfind_request() {
+        let s = r#"
+             <?xml version="1.0" encoding="utf-8" ?>
+             <D:propfind xmlns:D='DAV:'>
+               <D:prop xmlns:D="DAV:" xmlns:x="urn:example">
+                   <D:getcontenttype/>
+                   <x:custom>value</x:custom>
+               </D:prop>
+             </D:propfind>"#;
+
+        let req: PropfindRequest = from_str(s).unwrap();
+
+        assert_eq!(
+            req.properties(),
+            &[DavProperty::GetContentType, DavProperty::Other]
+        );
+    }
+
+    #[test]
+    fn parse_propfind_empty_request() {
+        let s = r#"
+             <?xml version="1.0" encoding="utf-8" ?>
+             <D:propfind xmlns:D='DAV:'>
+               <D:prop xmlns:D="DAV:" xmlns:x="urn:example"/>
+             </D:propfind>"#;
+
+        let req: PropfindRequest = from_str(s).unwrap();
+
+        assert!(req.properties().is_empty());
+    }
 }
