@@ -9,7 +9,6 @@ use crate::routes::PropfindRequest;
 use crate::webdav::WebdavPath;
 
 mod config;
-mod http;
 mod routes;
 mod webdav;
 

@@ -1,7 +1,13 @@
 use std::borrow::Cow;
 
-use bindings::{Bucket, BucketError, BucketListOptionsBuilder, BucketObject, BucketObjects};
-use serde::{Deserialize, Serialize};
+use axum::{
+    extract::FromRequestParts,
+    http::{StatusCode, request::Parts},
+};
+use bindings::{
+    Bindings, Bucket, BucketError, BucketListOptionsBuilder, BucketObject, BucketObjects,
+};
+use percent_encoding::percent_decode;
 use time::Timestamp;
 
 #[derive(Debug)]
@@ -103,5 +109,26 @@ impl WebdavPath {
 impl std::fmt::Display for WebdavPath {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.as_str())
+    }
+}
+
+impl<B> FromRequestParts<B> for WebdavPath
+where
+    B: Bindings,
+{
+    type Rejection = StatusCode;
+
+    async fn from_request_parts(parts: &mut Parts, _bindings: &B) -> Result<Self, Self::Rejection> {
+        let path = parts.uri.path();
+        let path = if path == "/" {
+            Cow::Borrowed("/")
+        } else {
+            let Ok(path) = percent_decode(path.as_bytes()).decode_utf8() else {
+                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            };
+            Cow::Owned(path.into_owned())
+        };
+
+        Ok(WebdavPath::new(path))
     }
 }
