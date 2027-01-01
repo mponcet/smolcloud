@@ -1,0 +1,22 @@
+name: Deploy Workers
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        crate:
+          - crates/backend-cloudflare
+
+    steps:
+      - uses: actions/checkout@v6
+      - name: Deploy app
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          workingDirectory: "{{ matrix.crate }}"
