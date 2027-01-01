@@ -32,7 +32,7 @@ where
         };
 
         match bucket.put(path.key(), &bytes).execute().await {
-            Ok(_) => StatusCode::OK,
+            Ok(_) => StatusCode::CREATED,
             Err(e) => {
                 tracing::error!(error = ?e, "webdav internal error");
                 StatusCode::INTERNAL_SERVER_ERROR
